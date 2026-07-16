@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Claude Control Surface — DS4</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hdr">
+      <div class="ctx">
+        <span class="arrow">&lt;</span>
+        <h1>CLAUDE <span class="em">//</span> CONTROL SURFACE</h1>
+        <span class="arrow">&gt;</span>
+        <span class="hchip">default map</span>
+      </div>
+      <div class="conn" id="conn" data-connected="false">
+        <span><span class="dot"></span> <b id="conn-state">controle desconectado</b></span>
+        <select id="mic" class="micsel" title="microfone para push-to-talk"><option value="">mic: padrao</option></select>
+        <span class="tnum" id="batt-wrap" hidden>bateria <b id="batt">--</b></span>
+      </div>
+    </header>
+
+    <main class="stagewrap">
+      <aside class="col left">
+        <div class="map-row" data-btn="l1 l2"><span class="kc">L1 / L2</span><span class="mt">Sessao anterior / Effort -</span><span class="md">L1 troca janela &middot; L2 baixa reasoning</span></div>
+        <div class="map-row" data-btn="share"><span class="kc">Share</span><span class="mt">Push-to-talk</span><span class="md">reservado (Fase 2)</span></div>
+        <div class="map-row" data-btn="up down"><span class="kc">D-pad</span><span class="mt">Navegar opcoes</span><span class="md">envia as setas p/ a sessao</span></div>
+        <div class="map-row" data-btn="l3"><span class="kc">L3</span><span class="mt">Mover selecao</span><span class="md">rolar a UI</span></div>
+      </aside>
+
+      <div class="stage">
+        <canvas id="hero"></canvas>
+        <div id="hint" class="hint" hidden>solte <code>ds4.glb</code> em <code>public/</code></div>
+      </div>
+
+      <aside class="col right">
+        <div class="map-row" data-btn="r1 r2"><span class="kc">R1 / R2</span><span class="mt">Proxima / Effort +</span><span class="md">R1x2 pula p/ atencao &middot; R2 sobe reasoning</span></div>
+        <div class="map-row" data-btn="triangle"><span class="kc">Triangle</span><span class="mt">Ciclar modelo</span><span class="md">/model</span></div>
+        <div class="map-row" data-btn="cross"><span class="kc">Cross</span><span class="mt">Aprovar / confirmar</span><span class="md">Enter &middot; so no alvo ativo</span></div>
+        <div class="map-row" data-btn="circle"><span class="kc">Circle</span><span class="mt">Reprovar / cancelar</span><span class="md">Esc</span></div>
+        <div class="map-row" data-btn="square"><span class="kc">Square</span><span class="mt">Slash-command palette</span><span class="md">&nbsp;</span></div>
+      </aside>
+
+      <!-- press popup: names the action of the pressed button -->
+      <div id="popup" class="popup" hidden></div>
+    </main>
+
+    <div class="rail" id="rail"></div>
+
+    <footer class="ftr">
+      <span class="back">&lt; VOLTAR</span>
+      <div class="legend">
+        <span class="lg"><i data-st="idle"></i>ocioso</span>
+        <span class="lg"><i data-st="run"></i>rodando</span>
+        <span class="lg"><i data-st="done"></i>concluido</span>
+        <span class="lg"><i data-st="wait"></i>aguardando</span>
+        <span class="lg"><i data-st="err"></i>erro</span>
+      </div>
+      <span class="cred">modelo DS4: shaielwolf (CC-BY) &middot; UI daidr (MIT)</span>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+DS4 3D model: 'DualShock 4 PlayStation Controller' by shaielwolf
+Source: https://sketchfab.com/3d-models/dualshock-4-playstation-controller-e3c2f0dc16524fc19cdde45bad1de1a9
+License: CC Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)

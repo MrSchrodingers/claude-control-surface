@@ -1,0 +1,11 @@
+# Grant write access to the DualShock 4 (054C:09CC) lightbar LEDs so the control surface can
+# set the ambient status colour without root. The kernel exposes the lightbar as separate
+# red/green/blue LED brightness attributes owned by root; this opens them for writing.
+#
+# Install:
+#   sudo cp packaging/99-ds4-lightbar.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules
+#   then turn the controller off/on (or re-pair) so the rule applies to a fresh connection
+#
+# Uninstall: sudo rm /etc/udev/rules.d/99-ds4-lightbar.rules && sudo udevadm control --reload-rules
+ACTION=="add|change", SUBSYSTEM=="leds", KERNEL=="*:red|*:green|*:blue", DEVPATH=="*0005:054C:09CC*", RUN+="/usr/bin/chmod a+w /sys%p/brightness"

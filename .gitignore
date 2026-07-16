@@ -1,0 +1,10 @@
+node_modules
+dist
+.vite
+*.log
+
+# heavy / generated / vendored-locally
+public/ds4.glb
+public/ds4/
+ds4-sidecar/target
+stt/venv

@@ -1,0 +1,20 @@
+{
+  "name": "claude-control-surface",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Gamepad-driven control surface for Claude Code sessions (DualShock 4 + Electron).",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 8899"
+  },
+  "dependencies": {
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "@types/three": "^0.185.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.1.5"
+  }
+}
