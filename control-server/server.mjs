@@ -19,6 +19,20 @@ const execFileP = promisify(execFile);
 const QDBUS = '/usr/bin/qdbus-qt6';
 const PORT = 8791;
 
+// Only the app's own origins may drive this helper. A browser ALWAYS sends Origin on a
+// cross-origin request (JS cannot forge it), so rejecting foreign origins blocks drive-by
+// attacks from any other site the user has open. Requests with no Origin (curl, same-process)
+// are local and trusted. NEVER use a wildcard here: it would let any website POST /action or
+// /say into a bypassPermissions session (drive-by RCE).
+const ALLOWED_ORIGINS = new Set([
+  'http://127.0.0.1:5174', 'http://localhost:5174', // Vite dev server
+  'http://127.0.0.1:4173', 'http://localhost:4173', // vite preview
+]);
+function originOk(req) {
+  const o = req.headers.origin;
+  return { ok: !o || ALLOWED_ORIGINS.has(o), acao: o || '*' };
+}
+
 async function qdbus(...args) {
   try {
     const { stdout } = await execFileP(QDBUS, args, { timeout: 2500 });
@@ -140,15 +154,15 @@ async function sendAction(action) {
   return { ok: true, action, target: t.label };
 }
 
-function send(res, code, body) {
-  const data = JSON.stringify(body);
+function send(res, code, body, acao) {
   res.writeHead(code, {
     'content-type': 'application/json',
-    'access-control-allow-origin': '*',
+    'access-control-allow-origin': acao || '*',
     'access-control-allow-headers': 'content-type',
     'access-control-allow-methods': 'GET,POST,OPTIONS',
+    vary: 'Origin',
   });
-  res.end(data);
+  res.end(JSON.stringify(body));
 }
 
 function readJson(req) {
@@ -318,13 +332,17 @@ setInterval(pollBattery, 30000);
 setTimeout(pollBattery, 1500);
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'OPTIONS') return send(res, 204, {});
+  const cors = originOk(req);
+  if (!cors.ok) { res.writeHead(403, { 'content-type': 'text/plain' }); res.end('forbidden origin'); return; }
+  const reply = (code, body) => send(res, code, body, cors.acao);
+  if (req.method === 'OPTIONS') return reply(204, {});
   if (req.method === 'GET' && req.url === '/events') {
     res.writeHead(200, {
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache',
       connection: 'keep-alive',
-      'access-control-allow-origin': '*',
+      'access-control-allow-origin': cors.acao,
+      vary: 'Origin',
     });
     res.write(`data: ${JSON.stringify({ t: 'conn', up: controllerUp })}\n\n`);
     if (lastBatt) res.write(`data: ${JSON.stringify({ t: 'batt', pct: lastBatt.pct, status: lastBatt.status })}\n\n`);
@@ -335,66 +353,66 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && req.url === '/sessions') {
       const sessions = await listClaudeSessions();
-      return send(res, 200, { sessions, activeTarget });
+      return reply(200, { sessions, activeTarget });
     }
     if (req.method === 'POST' && req.url === '/target') {
       const { id } = await readJson(req);
       const t = (await listClaudeSessions()).find((s) => s.id === id);
-      if (!t) return send(res, 400, { ok: false, reason: 'not a claude session' });
+      if (!t) return reply(400, { ok: false, reason: 'not a claude session' });
       activeTarget = id;
       clearAttention(t.cwd); // viewing clears attention
-      return send(res, 200, { ok: true, activeTarget });
+      return reply(200, { ok: true, activeTarget });
     }
     if (req.method === 'POST' && req.url === '/action') {
       const { action } = await readJson(req);
       // always 200: the client checks the ok field; non-2xx just spams the browser console
-      return send(res, 200, await sendAction(action));
+      return reply(200, await sendAction(action));
     }
     if (req.method === 'POST' && req.url === '/switch') {
       const { dir } = await readJson(req);
-      return send(res, 200, await switchTarget(dir === 'prev' ? 'prev' : 'next'));
+      return reply(200, await switchTarget(dir === 'prev' ? 'prev' : 'next'));
     }
     if (req.method === 'POST' && req.url === '/goto') {
       const { id } = await readJson(req);
       const t = (await listClaudeSessions()).find((s) => s.id === id);
-      if (!t) return send(res, 400, { ok: false, reason: 'not a claude session' });
-      return send(res, 200, await gotoSession(t));
+      if (!t) return reply(400, { ok: false, reason: 'not a claude session' });
+      return reply(200, await gotoSession(t));
     }
     // push-to-talk dictation: type the transcript into the target's input, WITHOUT submitting
     // (control chars incl. CR/LF stripped, capped) so the user reviews and presses Cross.
     if (req.method === 'POST' && req.url === '/say') {
-      if (!activeTarget) return send(res, 200, { ok: false, reason: 'no target set' });
+      if (!activeTarget) return reply(200, { ok: false, reason: 'no target set' });
       const { text } = await readJson(req);
       // eslint-disable-next-line no-control-regex
       const clean = String(text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 2000);
-      if (!clean) return send(res, 200, { ok: false, reason: 'empty' });
+      if (!clean) return reply(200, { ok: false, reason: 'empty' });
       const t = (await listClaudeSessions()).find((s) => s.id === activeTarget);
-      if (!t) return send(res, 409, { ok: false, reason: 'target gone' });
+      if (!t) return reply(409, { ok: false, reason: 'target gone' });
       await qdbus(t.svc, t.sess, 'org.kde.konsole.Session.sendText', clean);
-      return send(res, 200, { ok: true, target: t.label, chars: clean.length });
+      return reply(200, { ok: true, target: t.label, chars: clean.length });
     }
     // push-to-talk via local Whisper: raw audio body -> transcript -> inject (no submit)
     if (req.method === 'POST' && req.url === '/transcribe') {
       const buf = await readBuffer(req);
-      if (!buf.length) return send(res, 200, { ok: false, reason: 'no audio' });
-      if (!sttReady) return send(res, 200, { ok: false, reason: 'stt carregando (modelo baixando na 1a vez)' });
+      if (!buf.length) return reply(200, { ok: false, reason: 'no audio' });
+      if (!sttReady) return reply(200, { ok: false, reason: 'stt carregando (modelo baixando na 1a vez)' });
       const file = path.join(os.tmpdir(), `ds4-stt-${Date.now()}.webm`);
       fs.writeFileSync(file, buf);
       // eslint-disable-next-line no-control-regex
       const text = (await transcribe(file)).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 2000);
       try { fs.unlinkSync(file); } catch { /* ignore */ }
-      if (!text) return send(res, 200, { ok: false, reason: 'nada captado' });
+      if (!text) return reply(200, { ok: false, reason: 'nada captado' });
       let injected = false;
       let target = null;
       if (activeTarget) {
         const t = (await listClaudeSessions()).find((s) => s.id === activeTarget);
         if (t) { await qdbus(t.svc, t.sess, 'org.kde.konsole.Session.sendText', text); injected = true; target = t.label; }
       }
-      return send(res, 200, { ok: true, text, injected, target });
+      return reply(200, { ok: true, text, injected, target });
     }
     if (req.method === 'POST' && req.url === '/rumble') {
       const { strong = 0.3, weak = 0.15, ms = 120 } = await readJson(req);
-      return send(res, 200, { ok: rumbleSidecar(strong, weak, ms) });
+      return reply(200, { ok: rumbleSidecar(strong, weak, ms) });
     }
     // Claude Code hooks POST here (Stop / Notification / SubagentStop / UserPromptSubmit).
     // We map the event to a session status, rumble on completion, and push status to the UI.
@@ -415,11 +433,11 @@ const server = http.createServer(async (req, res) => {
         else if (status === 'wait') { pendingAttention.set(cwd, 'wait'); rumblePattern('wait'); refreshLightbar(); }
         else if (status === 'run') clearAttention(cwd); // active again -> no longer pending
       }
-      return send(res, 200, { ok: true, status });
+      return reply(200, { ok: true, status });
     }
-    return send(res, 404, { ok: false, reason: 'not found' });
+    return reply(404, { ok: false, reason: 'not found' });
   } catch (e) {
-    return send(res, 500, { ok: false, reason: String(e && e.message) });
+    return reply(500, { ok: false, reason: String(e && e.message) });
   }
 });
 
