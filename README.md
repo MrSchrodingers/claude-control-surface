@@ -88,6 +88,21 @@ pnpm dev                            # the HUD, at http://127.0.0.1:5174
 
 Open the HUD, connect the DS4, and pick a target session on the rail (or with L1/R1).
 
+### As a desktop widget (Electron)
+
+Instead of a browser tab, run the HUD as a frameless, always-on-top window with a tray icon:
+
+```
+node control-server/server.mjs      # the brain
+pnpm dev                            # the HUD server on 5174 (Electron loads this)
+pnpm hud                            # the Electron shell
+```
+
+The tray menu shows/hides the window, toggles always-on-top, and quits; closing the window
+keeps the app resident in the tray. Point it elsewhere with `HUD_URL` (must be a control-server
+allowlisted origin, e.g. `http://127.0.0.1:4173` from `pnpm preview`). `pnpm hud:smoke` boots
+headless (no window) to check the shell loads.
+
 ## Button map
 
 | Control | Action |
@@ -106,9 +121,9 @@ Open the HUD, connect the DS4, and pick a target session on the rail (or with L1
 
 ## Roadmap
 
-- Package as an always-on-top Electron HUD with a tray icon.
 - Optimize the 3D model (the CC-BY glb is large) and calibrate shoulder-button glow.
 - User-configurable chord/macro bindings.
+- Package the Electron shell into a distributable (AppImage / installer).
 
 ## Credits & license
 
