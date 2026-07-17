@@ -65,6 +65,27 @@ const SEQ = {
   macro_help: '/help\r',
 };
 
+// Parse a short spoken phrase into a control command (pt, accent-insensitive). Long phrases
+// (> 4 words) are treated as dictation, not commands, to avoid hijacking free-form speech.
+const vnorm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+function parseVoiceCommand(text) {
+  const t = vnorm(text);
+  if (!t || t.split(' ').length > 4) return null;
+  const ACT = {
+    approve: ['aprovar', 'aprova', 'aprovado', 'confirmar', 'confirma'],
+    reject: ['reprovar', 'reprova', 'cancelar', 'cancela', 'negar', 'nega'],
+    interrupt: ['interromper', 'interrompe', 'parar', 'para', 'pare', 'stop'],
+    macro_continue: ['continuar', 'continua', 'continue', 'seguir', 'segue'],
+    macro_compact: ['compactar', 'compacta', 'compact'],
+    model: ['modelo', 'trocar modelo', 'mudar modelo'],
+  };
+  for (const [action, phrases] of Object.entries(ACT)) if (phrases.includes(t)) return { kind: 'action', action };
+  if (['proxima', 'proximo', 'proxima sessao', 'avancar', 'avanca'].includes(t)) return { kind: 'nav', dir: 'next' };
+  if (['anterior', 'voltar', 'volta', 'sessao anterior'].includes(t)) return { kind: 'nav', dir: 'prev' };
+  if (['atencao', 'pendente', 'quem terminou', 'proxima atencao'].includes(t)) return { kind: 'attention' };
+  return null;
+}
+
 async function listClaudeSessions() {
   const out = [];
   const services = (await qdbus())
@@ -402,6 +423,23 @@ const server = http.createServer(async (req, res) => {
       const text = (await transcribe(file)).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 2000);
       try { fs.unlinkSync(file); } catch { /* ignore */ }
       if (!text) return reply(200, { ok: false, reason: 'nada captado' });
+      // short phrase that matches the grammar -> execute as a voice command
+      const cmd = parseVoiceCommand(text);
+      if (cmd?.kind === 'action') {
+        const r = await sendAction(cmd.action);
+        return reply(200, { ok: r.ok, voice: true, command: cmd.action, target: r.target, reason: r.reason });
+      }
+      if (cmd?.kind === 'nav') {
+        const r = await switchTarget(cmd.dir);
+        return reply(200, { ok: r.ok, voice: true, command: `switch ${cmd.dir}`, target: r.target, reason: r.reason });
+      }
+      if (cmd?.kind === 'attention') {
+        const firstCwd = [...pendingAttention.keys()][0];
+        const t = firstCwd ? (await listClaudeSessions()).find((s) => s.cwd === firstCwd) : null;
+        if (t) { const r = await gotoSession(t); return reply(200, { ok: true, voice: true, command: 'atencao', target: r.target }); }
+        return reply(200, { ok: false, voice: true, reason: 'nada pedindo atencao' });
+      }
+      // otherwise, dictate the text into the target's input (no submit)
       let injected = false;
       let target = null;
       if (activeTarget) {

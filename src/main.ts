@@ -211,7 +211,8 @@ async function pttStart(): Promise<void> {
     try {
       const r = await fetch('http://127.0.0.1:8791/transcribe', { method: 'POST', headers: { 'content-type': 'audio/webm' }, body: blob });
       const j = await r.json();
-      if (j.ok) showToast(`ditado -> ${String(j.target ?? 'sem alvo')}: "${String(j.text).slice(0, 50)}"`, 'ok');
+      if (j.ok && j.voice) showToast(`comando: ${String(j.command)} -> ${String(j.target ?? '')}`, 'ok');
+      else if (j.ok) showToast(`ditado -> ${String(j.target ?? 'sem alvo')}: "${String(j.text).slice(0, 50)}"`, 'ok');
       else showToast(`voz: ${String(j.reason ?? 'falhou')}`, 'warn');
     } catch { showToast('helper offline', 'warn'); }
   };

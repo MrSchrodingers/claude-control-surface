@@ -19,6 +19,10 @@ the controller works even when the app window is not focused.
 - **Model / slash menu** — `Triangle` opens `/model`, `Square` opens the slash-command menu.
 - **Push-to-talk** — hold `Share`, speak, release: local Whisper transcribes and types it into
   the target session's input (you review, then press Cross to send). A mic picker is provided.
+- **Voice commands** — a short spoken phrase that matches the grammar ("aprovar", "reprovar",
+  "proxima", "anterior", "interromper", "continuar", "compactar", "modelo") runs the action
+  instead of being typed; anything longer than four words is dictated. The STT model is set by
+  `STT_MODEL` (default `medium`; `large-v3` is more accurate but too slow to load on CPU here).
 - **Feel when an agent finishes** — Claude Code hooks make the controller rumble (distinct
   patterns for done / waiting / error) and tint the lightbar; the session pulses on the rail
   and the buzz repeats until you view it.
@@ -102,7 +106,6 @@ Open the HUD, connect the DS4, and pick a target session on the rail (or with L1
 
 ## Roadmap
 
-- Voice commands (not just dictation) and a larger STT model for accuracy.
 - Package as an always-on-top Electron HUD with a tray icon.
 - Optimize the 3D model (the CC-BY glb is large) and calibrate shoulder-button glow.
 - User-configurable chord/macro bindings.

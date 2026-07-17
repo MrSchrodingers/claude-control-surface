@@ -10,8 +10,14 @@ import sys
 
 from faster_whisper import WhisperModel
 
-MODEL = os.environ.get("STT_MODEL", "small")   # small | medium | large-v3 ...
+MODEL = os.environ.get("STT_MODEL", "medium")  # small | medium | large-v3 (large-v3 int8 hangs on CPU here)
 LANG = os.environ.get("STT_LANG", "pt")
+# biases the decoder toward the domain vocabulary; improves recognition of the command words
+INITIAL_PROMPT = os.environ.get(
+    "STT_PROMPT",
+    "Comandos: aprovar, reprovar, proxima sessao, anterior, interromper, continuar, "
+    "compactar, modelo. Contexto: Claude Code, terminal, sessao, agente, commit, deploy.",
+)
 
 
 def log(msg: str) -> None:
@@ -42,6 +48,7 @@ def main() -> None:
                 no_speech_threshold=0.6,
                 log_prob_threshold=-1.0,
                 compression_ratio_threshold=2.4,
+                initial_prompt=INITIAL_PROMPT,
                 vad_filter=True,
                 vad_parameters={"min_silence_duration_ms": 500},
             )
